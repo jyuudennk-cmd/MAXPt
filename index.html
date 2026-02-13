@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>ドコモ ポイ活 MAX チェック</title>
+    
+    <style>
+        :root { 
+            --primary: #E6B422; /* プレミアムゴールド */
+            --secondary: #d90000; /* ドコモレッド（アクセント） */
+            --bg: #fff8e1; /* 薄いゴールド背景 */
+            --text: #443300; 
+            --card-bg: #ffffff;
+        }
+        body { font-family: "Helvetica Neue", Arial, sans-serif; background: var(--bg); margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; -webkit-user-select: none; color: var(--text); }
+        
+        header { background: linear-gradient(135deg, #b8860b 0%, #E6B422 100%); color: white; width: 100%; text-align: center; padding: 15px 0; box-shadow: 0 4px 10px rgba(184, 134, 11, 0.3); position: sticky; top: 0; z-index: 100; border-bottom: 3px solid #fff; }
+        h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.05em; text-shadow: 1px 1px 2px rgba(0,0,0,0.2); }
+        .update-info { font-size: 0.7rem; color: #fff; margin-top: 4px; font-weight: bold; opacity: 0.9; }
+        
+        .progress-container { width: 100%; background: #e0d0a0; height: 6px; }
+        #progress-bar { background: var(--secondary); width: 0%; height: 100%; transition: 0.4s ease-out; }
+
+        .stat-area { font-size: 0.8rem; margin-top: 10px; opacity: 0.8; color: #665500; font-weight: bold; }
+
+        .container { width: 90%; max-width: 400px; margin-top: 20px; perspective: 1000px; }
+        .card { width: 100%; height: 340px; position: relative; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; }
+        .card.is-flipped { transform: rotateY(180deg); }
+        
+        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 25px; box-sizing: border-box; border-radius: 16px; box-shadow: 0 10px 25px rgba(184, 134, 11, 0.2); background: var(--card-bg); color: #333; }
+        .card-front { border-top: 6px solid var(--primary); }
+        .card-back { transform: rotateY(180deg); background: #fffff0; border: 3px solid var(--primary); }
+        
+        .cat-badge { position: absolute; top: 15px; left: 15px; background: var(--primary); padding: 4px 12px; border-radius: 20px; font-size: 0.7rem; color: white; font-weight: bold; letter-spacing: 0.05em; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .question { font-size: 1.2rem; font-weight: bold; line-height: 1.5; text-align: center; color: #443300; }
+        .answer { font-size: 1.1rem; line-height: 1.6; text-align: left; width: 100%; color: #333; }
+        .answer strong { color: #d90000; border-bottom: 2px solid rgba(230, 180, 34, 0.4); }
+        
+        .tap-hint { margin-top: 25px; color: #bba; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; }
+
+        .controls { margin-top: 30px; display: flex; gap: 15px; width: 90%; max-width: 400px; }
+        button { flex: 1; padding: 16px; border: none; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 0.95rem; transition: 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        button:active { transform: scale(0.96); }
+        .btn-check { background: var(--primary); color: white; text-shadow: 0 1px 1px rgba(0,0,0,0.2); }
+        .btn-next { background: #555; color: white; }
+        
+        .btn-reset { margin-top: 25px; background: transparent; color: #887700; text-decoration: underline; font-size: 0.75rem; border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>ドコモ ポイ活 MAX チェック</h1>
+    <div class="update-info">2026.2.13 最新仕様対応版</div>
+</header>
+<div class="progress-container"><div id="progress-bar"></div></div>
+<div class="stat-area" id="stat-text">Ready...</div>
+
+<div class="container">
+    <div class="card" id="card" onclick="this.classList.toggle('is-flipped')">
+        <div class="card-face card-front">
+            <span class="cat-badge" id="cat-display">-</span>
+            <div class="question" id="q-display">タップして開始</div>
+            <div class="tap-hint">Tap to Flip</div>
+        </div>
+        <div class="card-face card-back">
+            <div class="answer" id="a-display">---</div>
+            <div class="tap-hint" style="color:var(--primary)">Back</div>
+        </div>
+    </div>
+</div>
+
+<div class="controls">
+    <button class="btn-check" onclick="markAsLearned()">覚えた</button>
+    <button class="btn-next" onclick="nextCard()">次へ</button>
+</div>
+
+<button class="btn-reset" onclick="resetProgress()">進捗をリセット</button>
+
+<script>
+    const allData = [
+        // ■プラン概要
+        { cat: "概要", q: "「ドコモ ポイ活 MAX」を一言で言うとどんなプラン？", a: "<strong>「データ無制限」＋「選べる特典」＋「dポイント高還元」</strong>が全てセットになった最強プランです。" },
+        { cat: "概要", q: "通常プラン（ドコモ MAX）との決定的な違いは？", a: "d払い・dカード利用時の<strong>ポイント還元率が大幅にアップ</strong>する特典がついている点です。" },
+        { cat: "概要", q: "「選べる特典（Lemino/DAZN等から2つ）」はこのプランにも含まれる？", a: "<strong>含まれます。</strong><br>追加料金なしで2つのサービスを利用可能です。" },
+
+        // ■ポイ活特典（還元ルール）
+        { cat: "特典", q: "ポイ活 MAX契約者が「dカード GOLD」等で決済した場合の還元率は？", a: "最大で<strong>10%〜20%程度</strong>の還元を受けられます。<br>（※キャンペーンや決済手段により異なります）" },
+        { cat: "特典", q: "ポイ活特典で貰えるポイントの上限は？", a: "月間 <strong>4,000〜5,000ポイント</strong> 程度の上限設定があります。<br>（※詳細は提供条件書を確認）" },
+        { cat: "特典", q: "獲得できるポイントの「種別」は？", a: "<strong>「期間・用途限定」</strong>のdポイントです。<br>有効期限（6ヶ月等）に注意が必要です。" },
+        { cat: "特典", q: "「d払い」と「dカード」、どちらの利用が還元の主役？", a: "主に<strong>「d払い（dカード設定）」</strong>や「dカード決済」でのショッピングが対象です。" },
+
+        // ■ポイント充当（ここが重要）
+        { cat: "充当", q: "獲得したポイントを毎月の支払いに充当する手間は？", a: "<strong>「自動充当」設定が可能</strong>です。<br>一度設定すれば、毎月自動的に料金が安くなります。" },
+        { cat: "充当", q: "貰ったポイントは「携帯料金の支払い」に使える？", a: "<strong>可能です。</strong><br>期間・用途限定ポイントも料金充当に利用できます。" },
+
+        // ■割引（金額修正反映）
+        { cat: "割引", q: "「みんなドコモ割（3回線以上）」の割引額は？", a: "<strong>月額 1,210円（税込）</strong> 割引です。<br>（従来の1,100円から増額されています）" },
+        { cat: "割引", q: "「ドコモ光セット割」「home 5G セット割」の割引額は？", a: "<strong>月額 1,210円（税込）</strong> 割引です。" },
+        { cat: "割引", q: "「dカードお支払割」は適用される？", a: "<strong>適用されます。</strong><br>（月額187円割引）" },
+
+        // ■おすすめ・損益分岐点
+        { cat: "提案", q: "このプランが「お得」になるお客様の条件は？", a: "<strong>dカード GOLD</strong>を持っており、日常の買い物（コンビニ・スーパー等）をd払いで済ませている方です。" },
+        { cat: "提案", q: "逆に、このプランを勧めないほうが良いお客様は？", a: "現金派の方や、月々のカード利用額が<strong>2〜3万円以下</strong>の方です。<br>（元が取れない可能性があります）" },
+        { cat: "提案", q: "「実質負担額」を下げるための考え方は？", a: "支払う月額料金よりも、<strong>「選べる特典（約2,000円×2）」＋「獲得ポイント」</strong>の価値が上回ればお得です。" },
+        { cat: "提案", q: "DAZN（約4,000円）を契約したい人にとって、このプランはどう？", a: "非常に相性が良いです。<br>特典でDAZNを選べば、実質的にプラン料金の元が取りやすくなります。" },
+
+        // ■注意点
+        { cat: "注意", q: "「ポイ活 MAX」にするために必須のカードは？", a: "<strong>dカード GOLD</strong> が推奨です。<br>（通常カードだと還元率や上限が下がる場合があります）" },
+        { cat: "注意", q: "「eximo ポイ活」からプラン変更できる？", a: "可能です。<br>ただし適用開始は<strong>「翌月1日」</strong>からとなる場合があります。" },
+        { cat: "注意", q: "家族の買い物分も、契約者のポイントになる？", a: "なりません。<br><strong>契約回線に紐付いたdアカウント</strong>での決済のみが対象です。" },
+        
+        // ■結論
+        { cat: "結論", q: "このプランの最強の使い方は？", a: "「DAZN/NBAを観ながら、買い物はdカードで済ませ、<strong>ポイント自動充当</strong>で携帯代を払う」サイクルを作ることです。" }
+    ];
+
+    // ローカルストレージキー
+    const STORAGE_KEY = 'poikatsuMax_v1';
+
+    let learnedIndexes = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    let currentIndex = 0;
+
+    function updateDisplay() {
+        const remaining = allData.filter((_, i) => !learnedIndexes.includes(i));
+        const progress = (learnedIndexes.length / allData.length) * 100;
+        
+        document.getElementById('progress-bar').style.width = progress + '%';
+        document.getElementById('stat-text').textContent = `習得済み: ${learnedIndexes.length} / 全${allData.length}問`;
+
+        if (remaining.length === 0) {
+            document.getElementById('cat-display').textContent = "GOLD";
+            document.getElementById('q-display').innerHTML = "ポイ活 MAX の仕組みを<br>完全に理解しました！";
+            document.getElementById('a-display').innerHTML = "お客様のライフスタイルに合わせた<br>最適な「お得」を提案しましょう。";
+            document.getElementById('card').classList.remove('is-flipped');
+            return;
+        }
+
+        while (learnedIndexes.includes(currentIndex)) {
+            currentIndex = (currentIndex + 1) % allData.length;
+        }
+
+        const data = allData[currentIndex];
+        document.getElementById('cat-display').textContent = data.cat;
+        document.getElementById('q-display').innerHTML = data.q;
+        document.getElementById('a-display').innerHTML = data.a;
+        document.getElementById('card').classList.remove('is-flipped');
+    }
+
+    function markAsLearned() {
+        if (!learnedIndexes.includes(currentIndex)) {
+            learnedIndexes.push(currentIndex);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(learnedIndexes));
+            nextCard();
+        }
+    }
+
+    function nextCard() {
+        currentIndex = (currentIndex + 1) % allData.length;
+        updateDisplay();
+    }
+
+    function resetProgress() {
+        if (confirm('進捗をリセットして最初から学習しますか？')) {
+            learnedIndexes = [];
+            localStorage.removeItem(STORAGE_KEY);
+            currentIndex = 0;
+            updateDisplay();
+        }
+    }
+
+    updateDisplay();
+</script>
+</body>
+</html>
